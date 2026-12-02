@@ -1,0 +1,12 @@
+{
+  "name": "college-essay-system",
+  "displayName": "College Essay & Scholarship Writing System",
+  "version": "1.0.0",
+  "repository": "https://github.com/jameswaldrepnolan-tech/college-essay-system",
+  "description": "End-to-end college admissions and merit scholarship essay system with authentic human voice matching, zero AI tells, modular story-bank mapping, 3-role multi-expert QA audits, and deterministic word/cliché checking.",
+  "suggestedPrompts": [
+    "Set up my student writing voice and Story Bank so we can start my essays",
+    "Help me plan and draft my supplemental essays for [University Name]",
+    "Run the 3-role audit and deterministic checker on my draft essay"
+  ]
+}
