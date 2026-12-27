@@ -54,9 +54,22 @@ function parseLimits(title) {
   };
 }
 
+const KNOWN_AI_POLICIES = {
+  brown: { school: "Brown University", tier: "L4_strict_zero_ai", url: "https://admission.brown.edu/ask/application-policies" },
+  caltech: { school: "Caltech", tier: "L1_brainstorm_only", url: "https://www.admissions.caltech.edu/apply/first-year-applicants/supplemental-application-essays" },
+  yale: { school: "Yale University", tier: "L4_strict_zero_ai", url: "https://admissions.yale.edu/advice-putting-together-your-application" },
+  "georgia tech": { school: "Georgia Tech", tier: "L1_brainstorm_only", url: "https://admission.gatech.edu/first-year/essays" },
+  princeton: { school: "Princeton University", tier: "L4_strict_zero_ai", url: "https://admission.princeton.edu/apply/application-checklist" },
+  uc: { school: "University of California", tier: "L4_strict_zero_ai", url: "https://admission.universityofcalifornia.edu/how-to-apply/applying-as-a-freshman/personal-insight-questions.html" },
+};
+
+const PINKER_NOMINALIZATION_RE = /\b[a-z]{5,}(?:tion|sion|ment|ance|ence|ity)\b/gi;
+
 const rawArgs = process.argv.slice(2);
 const targetFiles = [];
 let overlapTerms = [];
+let aiPolicySchool = "";
+let cowenPrompt = false;
 
 for (let i = 0; i < rawArgs.length; i++) {
   if (rawArgs[i] === "--ban-topic" && rawArgs[i + 1]) {
@@ -65,13 +78,29 @@ for (let i = 0; i < rawArgs.length; i++) {
       .map((s) => s.trim())
       .filter(Boolean);
     i++;
+  } else if (rawArgs[i] === "--ai-policy" && rawArgs[i + 1]) {
+    aiPolicySchool = rawArgs[i + 1].trim();
+    i++;
+  } else if (rawArgs[i] === "--cowen-prompt") {
+    cowenPrompt = true;
   } else {
     targetFiles.push(rawArgs[i]);
   }
 }
 
+if (aiPolicySchool) {
+  const q = aiPolicySchool.toLowerCase();
+  const match = Object.entries(KNOWN_AI_POLICIES).find(([k, v]) => q.includes(k) || v.school.toLowerCase().includes(q));
+  if (match) {
+    const p = match[1];
+    console.log(`[AI POLICY BANNER] ${p.school}: ${p.tier} | Verified .edu source: ${p.url}`);
+  } else {
+    console.log(`[AI POLICY BANNER] ${aiPolicySchool}: Default strict zero-rewrite diagnostic mode.`);
+  }
+}
+
 if (targetFiles.length === 0) {
-  console.error("Usage: node scripts/audit-essays.mjs [--ban-topic \"term1,term2\"] <file1.md> [file2.md ...]");
+  console.error("Usage: node scripts/audit-essays.mjs [--ban-topic \"term1,term2\"] [--ai-policy Brown] [--cowen-prompt] <file1.md> [file2.md ...]");
   process.exit(1);
 }
 
@@ -112,6 +141,14 @@ for (const file of targetFiles) {
       if (overlapRegex) {
         const hits = block.text.match(overlapRegex);
         if (hits) errs.push(`OVERLAP WITH MAIN ESSAY TOPIC: [${[...new Set(hits)].join(", ")}]`);
+      }
+      const nomHits = block.text.match(PINKER_NOMINALIZATION_RE) || [];
+      if (words >= 40 && nomHits.length / words > 0.08) {
+        warns.push(`PINKER NOMINALIZATION DENSITY: ${nomHits.length}/${words} words (${((nomHits.length / words) * 100).toFixed(1)}% -sion/-tion/-ment)`);
+      }
+      if (cowenPrompt) {
+        console.log(`\n--- ZERO-REWRITE COWEN CRITIQUE PROMPT (${block.title}) ---`);
+        console.log("1. Single most specific, non-generic fact? 2. Most brochure-like line? 3. Missing concrete scene/number? 4. One question left after 45s read?");
       }
     }
 
